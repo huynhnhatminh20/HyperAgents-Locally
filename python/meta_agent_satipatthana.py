@@ -170,31 +170,38 @@ class SatipatthanaMetaAgent(AgentSystem):
             "3. Your edit MUST produce valid Python — a syntax check runs after your tool call.\n"
             "4. Dung lap lai patch cu (Tam gate). Chi 1 fix toi thieu (Phap gate).\n\n"
             "## How to edit (editor tool)\n"
-            "Prefer surgical `str_replace` when only a small section changes:\n"
-            "<json>\n"
-            "{\n"
-            '  "tool_name": "editor",\n'
-            '  "tool_input": {\n'
-            '    "command": "str_replace",\n'
-            f'    "path": "{task_agent_path}",\n'
-            '    "old_str": "exact existing text (must be unique in the file)",\n'
-            '    "new_str": "replacement text"\n'
-            "  }\n"
-            "}\n"
-            "</json>\n\n"
-            "Use `create` only when you want to rewrite the whole file:\n"
+            "For SMALL models (llama3.2:3b) PREFER `create` (rewrite whole file) — easier than finding exact old_str:\n"
             "<json>\n"
             "{\n"
             '  "tool_name": "editor",\n'
             '  "tool_input": {\n'
             '    "command": "create",\n'
             f'    "path": "{task_agent_path}",\n'
-            '    "file_text": "...complete new Python source as a plain string..."\n'
+            '    "file_text": "# complete new task_agent.py as plain string (use task_agent.py above as base, apply ONE minimal fix)"\n'
+            "  }\n"
+            "}\n"
+            "</json>\n\n"
+            "If you use `str_replace`, old_str MUST be verbatim from `task_agent.py` above (at least 20 chars, copy-paste). Valid examples:\n"
+            "- `        instruction = f\"\"\"You are a reasoning agent.`\n"
+            "- `        prediction = \"None\"`\n"
+            "- `            extracted_jsons = extract_jsons(last_msg)`\n"
+            "- `Respond in JSON format:`\n"
+            "INVALID (will fail): `\\\"anger\\\"`, `systematic: none`, `self.model = model` — not in file!\n\n"
+            "Prefer `str_replace` only if you can copy exact block; otherwise use `create`.\n"
+            "<json>\n"
+            "{\n"
+            '  "tool_name": "editor",\n'
+            '  "tool_input": {\n'
+            '    "command": "str_replace",\n'
+            f'    "path": "{task_agent_path}",\n'
+            '    "old_str": "exact existing text (must be unique in the file, copy from task_agent.py above)",\n'
+            '    "new_str": "replacement text"\n'
             "  }\n"
             "}\n"
             "</json>\n\n"
             "BAT BUOC: Truoc khi edit, hay viet ra 4 pha suy luan trong response text, sau do moi goi editor tool. "
-            "Moi claim phai co id. Chi sua systematic label. Neu falsification.\n"
+            "Moi claim phai co id. Chi sua systematic label. Neu falsification. "
+            "LUU Y: Model nho hay hallucinate old_str — neu dung str_replace, HAY COPY NGUYEN VAN TU task_agent.py O TREN.\n"
         )
 
         chat_with_agent(

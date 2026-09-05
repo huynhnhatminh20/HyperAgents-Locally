@@ -49,6 +49,7 @@ def report(dname, domain, suffix=""):
     print(f"\nRandom-guess baseline: {random_guess_acc:.3f}")
 
     result = {
+        "domain": domain,
         "overall_accuracy": float(accuracy),
         "total_correct": total_correct,
         "total": total,
