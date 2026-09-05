@@ -42,26 +42,45 @@ Task input:
 {inputs}
 ```
 
-Respond in JSON format:
+Respond in JSON format — EXACTLY ONE block, no markdown, no extra JSON:
 <json>
 {{
     "reasoning": "your step-by-step thought process",
-    "response": "your final prediction"
+    "response": "joy|anger|sadness|fear|surprise (lowercase, exactly one)"
 }}
-</json>"""
+</json>
+CRITICAL: Output ONLY ONE <json> block. Do NOT use ```. Do NOT add second JSON with emotion/id."""
 
         new_msg_history = chat_with_agent(instruction, model=self.model, msg_history=[], logging=self.log)
 
-        # Extract the response and reasoning
+        # Extract the response and reasoning — robust to parse_error (Satipatthana fix for e02/e13)
         prediction = "None"
         try:
             last_msg = new_msg_history[-1]['text']
             extracted_jsons = extract_jsons(last_msg)
             if extracted_jsons:
-                data = extracted_jsons[-1]
-                prediction = data.get('response', 'None')
-                reasoning = data.get('reasoning', 'No reasoning provided')
+                # Prefer JSON with 'response' key, fallback to 'emotion'/'label'
+                chosen = None
+                for d in reversed(extracted_jsons):
+                    if isinstance(d, dict) and "response" in d:
+                        chosen = d
+                        break
+                if chosen is None:
+                    for d in reversed(extracted_jsons):
+                        if isinstance(d, dict) and "emotion" in d:
+                            chosen = {"response": d["emotion"], "reasoning": d.get("reasoning", "")}
+                            break
+                if chosen is None:
+                    chosen = extracted_jsons[-1]
+                prediction = str(chosen.get('response', chosen.get('emotion', chosen.get('label', 'None'))))
+                reasoning = chosen.get('reasoning', 'No reasoning provided')
                 thought_log.log(f"LLM Reasoning: {reasoning.strip()}\n")
+            # fallback regex if still None
+            if prediction == "None" or not prediction.strip() or prediction.lower() not in ("joy","anger","sadness","fear","surprise"):
+                import re
+                m = re.search(r'\b(joy|anger|sadness|fear|surprise)\b', last_msg.lower())
+                if m:
+                    prediction = m.group(1)
         except Exception as e:
             self.log(f"Error extracting prediction: {e}")
             prediction = "None"
