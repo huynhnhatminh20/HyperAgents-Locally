@@ -17,8 +17,8 @@ def report(dname, domain, suffix=""):
 
     path = os.path.join(dname, f"predictions{suffix}.csv")
     df = pd.read_csv(path, dtype=str)
-    df = df[df["prediction"].notna() & (df["prediction"] != "")].copy()
-    df["prediction"] = df["prediction"].str.strip().str.lower()
+    # Honest metric: treat missing/empty predictions as "none" (fail), do not drop rows
+    df["prediction"] = df["prediction"].fillna("").astype(str).str.strip().str.lower().replace("", "none")
     df[ground_truth_key] = df[ground_truth_key].str.strip().str.lower()
     df["match"] = df[ground_truth_key] == df["prediction"]
 
