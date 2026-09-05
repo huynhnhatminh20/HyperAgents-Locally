@@ -72,6 +72,9 @@ class SatipatthanaMetaAgent(AgentSystem):
             try:
                 with open(task_agent_path, encoding="utf-8") as f:
                     src = f.read()
+                # Keep under 1200 chars for 4GB Ollama context (4096 limit)
+                if len(src) > 1200:
+                    src = src[:1200] + "\n# ... truncated for context\n"
                 task_agent_source = f"\n## Current `task_agent.py`:\n```python\n{src}\n```"
             except Exception as e:
                 task_agent_source = f"\n(Error reading task_agent.py: {e})"

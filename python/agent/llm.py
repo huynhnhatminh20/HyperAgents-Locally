@@ -205,7 +205,7 @@ def get_response_from_llm(
     if "gpt-5" in model:
         completion_kwargs["max_completion_tokens"] = max_tokens
     elif model.startswith("ollama/") or model.startswith("ollama_chat/"):
-        completion_kwargs["max_tokens"] = min(max_tokens, 4096)
+        completion_kwargs["max_tokens"] = min(max_tokens, 8192)
     else:
         # Claude Haiku has a 4096 token limit
         if "claude-3-haiku" in model:
