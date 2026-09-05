@@ -138,29 +138,6 @@ python python/loop.py --domain factory --model llamacpp/gemma-4-31B-it-Q4_K_M
 
 > **Note:** Free models are rate-limited to 20 req/min — use `--num-workers 1`.
 
-### 4GB VRAM — Khuyen dung cho POC local
-
-> May 4GB VRAM (nhu GTX 1650 / RTX 3050 Laptop) van chay duoc — dung model 3B Q4.
-
-| VRAM | Model khuyen dung | Dung luong | Domain khuyen dung |
-|---|---|---|---|
-| 4GB | `ollama/llama3.2:3b` (mac dinh repo) | ~2GB | `emotion` / `text_classify` |
-| 4GB | `ollama/gemma2:2b` | ~1.6GB | `emotion` / `text_classify` |
-| 4GB | `ollama/qwen2.5:3b` | ~1.9GB | `emotion` / `rust` |
-
-* `factory` 5-class la kho nhat — 3B co the dat 1.0 nhu test `run_20260905_160847` nen khong con headroom de chung minh Satipatthana. Dung `emotion` de baseline 0.55-0.65, Phase 2 se thay delta ro hon.
-
-```bash
-ollama pull llama3.2:3b
-# Phase 2 - 1 gen smoke (3-4 phut)
-python python/loop.py --domain emotion --model ollama/llama3.2:3b --max-generation 1 --num-samples 10 --num-workers 1 --reflection satipatthana --verbose
-# A/B 2 gen
-python python/loop.py --domain emotion --model ollama/llama3.2:3b --max-generation 2 --num-samples 15 --num-workers 1 --reflection baseline --verbose
-python python/loop.py --domain emotion --model ollama/llama3.2:3b --max-generation 2 --num-samples 15 --num-workers 1 --reflection satipatthana --verbose
-```
-
-> Tip: neu dung OpenRouter free thi doi sang `openrouter/google/gemma-3-4b-it:free` khi `nvidia/nemotron` het quota 50 req/ngay.
-
 ---
 
 ## Python — Running the hyper loop
