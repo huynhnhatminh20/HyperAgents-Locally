@@ -24,10 +24,27 @@ def main():
     parser.add_argument("--git_dir", required=True, help="Path to git repository root")
     parser.add_argument("--base_commit", required=True)
     parser.add_argument("--outdir", required=False, default="./outputs/")
+    parser.add_argument("--reflection", type=str, default="baseline",
+                        choices=["baseline", "satipatthana", "kaya", "kaya+vedana", "kaya+vedana+citta", "full"],
+                        help="Reflection mode: baseline or satipatthana (4 foundations)")
     args = parser.parse_args()
 
-    # Run meta agent — it reads task_agent.py from repo_path and edits it
-    meta_agent = MetaAgent(model=args.model, chat_history_file=args.chat_history_file)
+    reflection = args.reflection
+    if reflection == "full":
+        reflection = "satipatthana"
+
+    if reflection == "satipatthana" or reflection in ("kaya", "kaya+vedana", "kaya+vedana+citta"):
+        from meta_agent_satipatthana import SatipatthanaMetaAgent
+        ablation_map = {
+            "satipatthana": "full",
+            "kaya": "kaya",
+            "kaya+vedana": "kaya+vedana",
+            "kaya+vedana+citta": "kaya+vedana+citta",
+        }
+        ablation = ablation_map.get(reflection, "full")
+        meta_agent = SatipatthanaMetaAgent(model=args.model, chat_history_file=args.chat_history_file, ablation=ablation)
+    else:
+        meta_agent = MetaAgent(model=args.model, chat_history_file=args.chat_history_file)
     meta_agent.forward(
         repo_path=args.repo_path,
         eval_path=args.evals_folder,

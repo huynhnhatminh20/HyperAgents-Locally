@@ -35,24 +35,33 @@ def run_command(cmd, workdir=None, timeout=3600, stream=False):
     If stream=True (or VERBOSE is set), streams output in real-time instead of capturing.
     """
     cmd_str = shlex.join(cmd) if isinstance(cmd, list) else cmd
-    print(f"  [CMD] {cmd_str}")
+    try:
+        print(f"  [CMD] {cmd_str}")
+    except UnicodeEncodeError:
+        print("  [CMD] (unicode cmd)")
     should_stream = stream or VERBOSE
     try:
         if should_stream:
-            # Stream output in real-time
             process = subprocess.Popen(
                 cmd, cwd=workdir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                 text=True, shell=isinstance(cmd, str), bufsize=1,
+                encoding="utf-8", errors="ignore",
             )
             stdout_lines = []
             start_time = time.time()
             for line in process.stdout:
                 line = line.rstrip('\n')
                 stdout_lines.append(line)
-                print(f"  │ {line}")
+                try:
+                    print(f"  | {line}")
+                except UnicodeEncodeError:
+                    print("  | (unicode line)")
                 if timeout and (time.time() - start_time) > timeout:
                     process.kill()
-                    print(f"  [TIMEOUT] after {timeout}s")
+                    try:
+                        print(f"  [TIMEOUT] after {timeout}s")
+                    except Exception:
+                        pass
                     return -1, '\n'.join(stdout_lines), "timeout"
             process.wait()
             return process.returncode, '\n'.join(stdout_lines), ""
@@ -60,17 +69,30 @@ def run_command(cmd, workdir=None, timeout=3600, stream=False):
             result = subprocess.run(
                 cmd, cwd=workdir, capture_output=True, text=True,
                 timeout=timeout, shell=isinstance(cmd, str),
+                encoding="utf-8", errors="ignore",
             )
             if result.stdout.strip():
-                print(f"  [OUT] {result.stdout.strip()[:500]}")
+                try:
+                    print(f"  [OUT] {result.stdout.strip()[:500]}")
+                except UnicodeEncodeError:
+                    print("  [OUT] (unicode)")
             if result.returncode != 0 and result.stderr.strip():
-                print(f"  [ERR] {result.stderr.strip()[:500]}")
+                try:
+                    print(f"  [ERR] {result.stderr.strip()[:500]}")
+                except UnicodeEncodeError:
+                    print("  [ERR] (unicode)")
             return result.returncode, result.stdout, result.stderr
     except subprocess.TimeoutExpired:
-        print(f"  [TIMEOUT] after {timeout}s")
+        try:
+            print(f"  [TIMEOUT] after {timeout}s")
+        except Exception:
+            pass
         return -1, "", "timeout"
     except Exception as e:
-        print(f"  [ERROR] {e}")
+        try:
+            print(f"  [ERROR] {e}")
+        except Exception:
+            print("  [ERROR] (unicode)")
         return -1, "", str(e)
 
 
@@ -153,9 +175,9 @@ def run_initial_eval(project_dir, domain, model, output_dir, num_samples=-1, sub
     return score
 
 
-def run_meta_agent(project_dir, model, output_dir, base_commit, evals_folder, iterations_left=5):
+def run_meta_agent(project_dir, model, output_dir, base_commit, evals_folder, iterations_left=5, reflection="baseline"):
     """Run the meta agent to produce modifications."""
-    print(f"\n  Running meta agent (model={model})...")
+    print(f"\n  Running meta agent (model={model}, reflection={reflection})...")
     start_time = time.time()
 
     agent_output_dir = os.path.join(output_dir, "agent_output")
@@ -172,6 +194,7 @@ def run_meta_agent(project_dir, model, output_dir, base_commit, evals_folder, it
         "--base_commit", base_commit,
         "--outdir", agent_output_dir,
         "--iterations_left", str(iterations_left),
+        "--reflection", reflection,
     ]
     # Always stream meta agent output so you can see what it's doing
     code, _, _ = run_command(cmd, workdir=PYTHON_DIR, timeout=3600, stream=True)
@@ -192,10 +215,10 @@ def run_meta_agent(project_dir, model, output_dir, base_commit, evals_folder, it
             print(f"  Patch: {lines_changed} lines changed")
             print("  ┌─── patch preview ───")
             for line in patch_content.splitlines()[:30]:
-                print(f"  │ {line}")
+                print(f"  | {line}")
             if patch_content.count('\n') > 30:
-                print(f"  │ ... ({patch_content.count(chr(10)) - 30} more lines)")
-            print("  └─────────────────────")
+                print(f"  | ... ({patch_content.count(chr(10)) - 30} more lines)")
+            print("  `--───────────────────")
         except Exception:
             pass
 
@@ -272,7 +295,7 @@ def print_evolution_tree(archive):
             adj[pid] = []
         adj[pid].append(str(a["id"]))
 
-    print("\n🌱 Evolution Tree:")
+    print("\n Evolution Tree:")
 
     def print_node(node_id, prefix="", is_last=True):
         entry = nodes.get(node_id)
@@ -280,10 +303,10 @@ def print_evolution_tree(archive):
             return
 
         score = format_archive_value(entry.get("score"))
-        connector = "└── " if is_last else "├── "
+        connector = "`-- " if is_last else "|-- "
         print(f"{prefix}{connector}Gen {node_id} (Score: {score})")
 
-        child_prefix = prefix + ("    " if is_last else "│   ")
+        child_prefix = prefix + ("    " if is_last else "|   ")
         children = adj.get(node_id, [])
         for i, child_id in enumerate(children):
             print_node(child_id, child_prefix, i == len(children) - 1)
@@ -303,8 +326,9 @@ def generate_loop_local(
     parent_selection="best",
     verbose=False,
     num_workers=4,
+    reflection="baseline",
 ):
-    """Main local generation loop — no Docker required."""
+    """Main local generation loop -- no Docker required."""
     global VERBOSE
     VERBOSE = verbose
 
@@ -396,6 +420,7 @@ def generate_loop_local(
         success, patch_file = run_meta_agent(
             project_dir, model, gen_output_dir, base_commit,
             evals_folder, iterations_left=max_generation - gen_id,
+            reflection=reflection,
         )
 
         score = None
@@ -451,10 +476,10 @@ def generate_loop_local(
         # Show improvement indicator
         if score is not None and parent_score is not None:
             delta = score - parent_score
-            indicator = f"{'📈' if delta > 0 else '📉' if delta < 0 else '➡️'} {delta:+.4f}"
+            indicator = f"{'[UP]' if delta > 0 else '[DOWN]' if delta < 0 else '[EQ]'} {delta:+.4f}"
         else:
             indicator = "N/A"
-        print(f"  Gen {gen_id} done — score: {score}, parent: {parent_id}, change: {indicator}")
+        print(f"  Gen {gen_id} done -- score: {score}, parent: {parent_id}, change: {indicator}")
 
     # --- Final reset ---
     git_reset(project_dir, base_commit)
@@ -464,9 +489,8 @@ def generate_loop_local(
     print("RESULTS SUMMARY")
     print(f"{'='*60}")
     for entry in archive:
-        marker = " ⭐" if entry.get("score") == max(
-            (a.get("score", 0) or 0 for a in archive)
-        ) else ""
+        is_best = entry.get("score") == max((a.get("score", 0) or 0 for a in archive))
+        marker = " *" if is_best else ""
         gen_text = format_archive_value(entry.get("id"), precision=0)
         score_text = format_archive_value(entry.get("score"))
         parent_text = "-" if entry.get("parent") is None else str(entry.get("parent"))
@@ -516,6 +540,9 @@ if __name__ == "__main__":
                         help="Parent selection method")
     parser.add_argument("--verbose", "-v", action="store_true",
                         help="Verbose output: stream all subprocess output, show patch previews and detailed progress")
+    parser.add_argument("--reflection", type=str, default="baseline",
+                        choices=["baseline", "satipatthana", "kaya", "kaya+vedana", "kaya+vedana+citta", "full"],
+                        help="Reflection mode for MetaAgent (ablation support)")
     args = parser.parse_args()
 
     generate_loop_local(
@@ -527,4 +554,5 @@ if __name__ == "__main__":
         parent_selection=args.parent_selection,
         verbose=args.verbose,
         num_workers=args.num_workers,
+        reflection=args.reflection,
     )
